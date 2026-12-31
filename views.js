@@ -1,5 +1,14 @@
 /* ================= views ================= */
 
+
+/* bottom of every screen: back + home */
+function endNav(){
+  const parts=[];
+  if(S.hist.length) parts.push(`<button class="btn" onclick="goBack()">${ico('back')} رجوع</button>`);
+  if(S.route!=='home') parts.push(`<button class="btn primary" onclick="setRoute('home')">${ico('home')} الرئيسية</button>`);
+  return parts.length?`<div class="endnav">${parts.join('')}</div>`:'';
+}
+
 /* ---------- HOME ---------- */
 async function renderHome(view){
   view.innerHTML = `
@@ -73,7 +82,8 @@ async function renderHome(view){
         <div class="card-h"><h3>الدفعات التدريبية</h3><span class="sub">عدد المتدربين في كل دفعة</span></div>
         <div class="card-b" id="batchChart"><div class="sk" style="height:200px"></div></div>
       </div>
-    </section>`;
+    </section>
+    ${endNav()}`;
 
   $('#heroStudents').onclick=()=>setRoute('students');
   $('#heroCourses').onclick=()=>setRoute('courses');
@@ -271,7 +281,8 @@ function renderStudents(view){
         <tbody id="stBody">${'<tr><td colspan="8"><div class="sk" style="height:24px"></div></td></tr>'.repeat(6)}</tbody>
       </table></div>
       <div class="pager"><span id="stRange">—</span><div class="pg" id="stPager"></div></div>
-    </section>`;
+    </section>
+    ${endNav()}`;
 
   const reload=(resetPage)=>{ if(resetPage) S.students.page=0; loadStudents(); };
   let tmr=null;
@@ -356,7 +367,8 @@ async function renderCourses(view){
         </div>
       </div>
       <div class="card-b"><div class="courses" id="cohortGrid">${'<div class="sk" style="height:110px"></div>'.repeat(3)}</div></div>
-    </section>`;
+    </section>
+    ${endNav()}`;
 
   $('#addCourse').onclick=()=>openCourseForm();
 
