@@ -88,11 +88,14 @@ async function renderHome(view){
   $('#heroStudents').onclick=()=>setRoute('students');
   $('#heroCourses').onclick=()=>setRoute('courses');
 
+  const cached = readDash();
+  if(cached){ S.dash=cached; try{ paintHome(cached); }catch(e){} }
   try{
     const { data, error } = await sb.rpc('mj_dashboard');
     if(error) throw error;
-    S.dash=data; paintHome(data);
+    S.dash=data; saveDash(data); paintHome(data);
   }catch(e){
+    if(cached) return;
     $('#kpis').innerHTML = `<div class="card" style="grid-column:1/-1"><div class="empty">
       <div class="ico">${ico('x')}</div><b>مش قادر أجيب الأرقام</b><p>${esc(e.message||'خطأ في الاتصال')}</p>
       <button class="btn" onclick="setRoute('home')">${ico('refresh')} حاول تاني</button></div></div>`;
