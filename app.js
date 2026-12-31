@@ -3,7 +3,7 @@
 const CFG = { url:'https://lqsfohecdodmfmahfbjj.supabase.co', key:'sb_publishable_g9eveZb7xJU1dzShUi8Nmw_rpcmbiyH' };
 const sb = supabase.createClient(CFG.url, CFG.key, { auth:{ persistSession:false, autoRefreshToken:false } });
 
-const S = { lang:'ar', route:'home', dash:null, students:{ q:'', gov:'', batch:'', status:'', page:0, size:25 } };
+const S = { lang:'ar', route:'home', dash:null, hist:[], list:null, students:{ q:'', gov:'', batch:'', status:'', page:0, size:25 } };
 
 const $  = (s,r=document)=>r.querySelector(s);
 const $$ = (s,r=document)=>[...r.querySelectorAll(s)];
@@ -37,7 +37,13 @@ const ICONS = {
   spark:'<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/>',
   building:'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M9 8h2M13 8h2M9 12h2M13 12h2M9 16h6"/>',
   clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
-  phone:'<path d="M22 16.9v3a2 2 0 01-2.2 2 19.8 19.8 0 01-8.6-3 19.5 19.5 0 01-6-6A19.8 19.8 0 012.1 4.2 2 2 0 014.1 2h3a2 2 0 012 1.7c.1 1 .4 1.9.7 2.8a2 2 0 01-.5 2.1L8.1 9.9a16 16 0 006 6l1.3-1.2a2 2 0 012.1-.5c.9.3 1.8.6 2.8.7a2 2 0 011.7 2z"/>'
+  phone:'<path d="M22 16.9v3a2 2 0 01-2.2 2 19.8 19.8 0 01-8.6-3 19.5 19.5 0 01-6-6A19.8 19.8 0 012.1 4.2 2 2 0 014.1 2h3a2 2 0 012 1.7c.1 1 .4 1.9.7 2.8a2 2 0 01-.5 2.1L8.1 9.9a16 16 0 006 6l1.3-1.2a2 2 0 012.1-.5c.9.3 1.8.6 2.8.7a2 2 0 011.7 2z"/>',
+  edit:'<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 013 3L7 19l-4 1 1-4z"/>',
+  trash:'<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/><path d="M10 11v5M14 11v5"/>',
+  back:'<path d="M19 12H5"/><path d="M11 18l-6-6 6-6"/>',
+  save:'<path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/><path d="M7 3v6h8V3"/><path d="M7 21v-7h10v7"/>',
+  undo:'<path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 010 10h-4"/>',
+  filter:'<path d="M3 5h18l-7 8v6l-4 2v-8z"/>'
 };
 const ico = (k,cls='')=>`<svg viewBox="0 0 24 24" class="${cls}">${ICONS[k]||''}</svg>`;
 
@@ -53,29 +59,20 @@ const DICT = {
 };
 const t = k => (DICT[S.lang]||DICT.ar)[k] || k;
 
-function toast(msg, err=false){
+function toast(msg, opts){
+  const o = (opts===true)?{err:true}:(opts||{});
   const box=$('#toasts'); if(!box) return;
-  const n=el(`<div class="toast ${err?'err':''}">${ico(err?'x':'check')}<span>${esc(msg)}</span></div>`);
+  const n=el(`<div class="toast ${o.err?'err':''}">${ico(o.err?'x':'check')}<span>${esc(msg)}</span>${o.action?'<button class="t-act">'+esc(o.action.label)+'</button>':''}</div>`);
   box.appendChild(n);
-  setTimeout(()=>{ n.style.transition='.3s'; n.style.opacity='0'; n.style.transform='translateY(10px)'; setTimeout(()=>n.remove(),320); }, 3800);
+  if(o.action) n.querySelector('.t-act').onclick=()=>{ o.action.fn(); n.remove(); };
+  setTimeout(()=>{ n.style.transition='.3s'; n.style.opacity='0'; n.style.transform='translateY(10px)'; setTimeout(()=>n.remove(),320); }, o.action?7000:3800);
 }
 
 const NAV = [
   { g:'الرئيسية', gEn:'Main', items:[ {id:'home', ar:'الرئيسية', en:'Home', icon:'home', built:true} ] },
   { g:'التشغيل', gEn:'Operations', items:[
-    {id:'crm', ar:'العملاء والمبيعات', en:'CRM & Sales', icon:'target'},
     {id:'students', ar:'الطلاب', en:'Students', icon:'users', built:true},
-    {id:'courses', ar:'الكورسات والمجموعات', en:'Courses & Groups', icon:'book', built:true},
-    {id:'instructors', ar:'المدربون', en:'Instructors', icon:'cap'},
-    {id:'attendance', ar:'الحضور والامتحانات', en:'Attendance & Exams', icon:'check'} ]},
-  { g:'المالية والنتائج', gEn:'Money & outcomes', items:[
-    {id:'finance', ar:'المالية', en:'Finance', icon:'wallet'},
-    {id:'certificates', ar:'الشهادات', en:'Certificates', icon:'award'},
-    {id:'reports', ar:'التقارير', en:'Reports', icon:'chart'} ]},
-  { g:'الواجهات', gEn:'Front ends', items:[
-    {id:'site', ar:'الموقع والحجز', en:'Website & Booking', icon:'globe'},
-    {id:'portal', ar:'بوابة الطالب', en:'Student Portal', icon:'layers'},
-    {id:'settings', ar:'الإعدادات', en:'Settings', icon:'settings'} ]}
+    {id:'courses', ar:'الكورسات والدفعات', en:'Courses & Groups', icon:'book', built:true} ]}
 ];
 
 function renderNav(){
@@ -88,8 +85,21 @@ function renderNav(){
   $$('.nav-item',nav).forEach(b=>b.onclick=()=>{ setRoute(b.dataset.route); $('#sidebar').classList.remove('open'); });
 }
 
-function setRoute(id){
-  S.route=id; renderNav();
+function setRoute(id, opts){
+  const o = opts||{};
+  if(!o.noPush && id!==S.route) S.hist.push(S.route);
+  S.route=id;
+  paintRoute(id);
+}
+
+function goBack(){
+  if(!S.hist.length){ paintRoute('home'); S.route='home'; return; }
+  const prev=S.hist.pop();
+  S.route=prev; paintRoute(prev);
+}
+
+function paintRoute(id){
+  renderNav(); syncBack();
   const item = NAV.flatMap(g=>g.items).find(i=>i.id===id) || {ar:'الرئيسية',en:'Home'};
   $('#pageTitle').textContent = S.lang==='ar'?item.ar:item.en;
   const crumbs={home:t('overview'), students:t('studentsCrumb'), courses:t('coursesCrumb')};
@@ -99,8 +109,18 @@ function setRoute(id){
   if(id==='home') renderHome(view);
   else if(id==='students') renderStudents(view);
   else if(id==='courses') renderCourses(view);
-  else renderSoon(view,item);
   window.scrollTo({top:0,behavior:'smooth'});
+}
+
+function syncBack(){
+  const b=$('#backBtn'); if(!b) return;
+  const on=S.hist.length>0;
+  b.disabled=!on; b.classList.toggle('off',!on);
+}
+
+function refreshCurrent(){
+  if(S.route==='students' && typeof loadStudents==='function' && $('#stBody')) loadStudents();
+  else paintRoute(S.route);
 }
 
 function countUp(node, to, opts={}){
@@ -150,6 +170,212 @@ function donutChart(parts){
     <div class="legend">${parts.map(p=>`<div><i style="background:${p.c}"></i>${esc(p.k)}<b>${nf(p.n)}</b></div>`).join('')}</div></div>`;
 }
 
+/* ---------- modal shell ---------- */
+function openModal(html, cls){
+  const w=$('#modalWrap'), m=$('#modal'); if(!w||!m) return;
+  m.className='modal '+(cls||''); m.innerHTML=html; w.hidden=false;
+  document.body.style.overflow='hidden';
+}
+function closeModal(){
+  const w=$('#modalWrap'); if(w) w.hidden=true;
+  document.body.style.overflow='';
+}
+
+const GOV_FALLBACK=['الغربية','البحيرة','كفر الشيخ','الدقهلية','المنوفية','الشرقية','القليوبية','الإسكندرية','القاهرة','الجيزة','دمياط','بورسعيد','الإسماعيلية','السويس','الفيوم','بني سويف','المنيا','أسيوط','سوهاج','قنا','الأقصر','أسوان','البحر الأحمر','مطروح','شمال سيناء','جنوب سيناء','الوادي الجديد'];
+function govOptions(sel){
+  const list=((S.dash&&S.dash.by_gov)||[]).map(g=>g.g);
+  const all=[...new Set([...GOV_FALLBACK,...list])].filter(Boolean);
+  if(sel && !all.includes(sel)) all.unshift(sel);
+  return all.map(g=>`<option value="${esc(g)}" ${g===sel?'selected':''}>${esc(g)}</option>`).join('');
+}
+function batchOptions(sel){
+  const list=((S.dash&&S.dash.by_batch)||[]).map(b=>b.k).filter(k=>k&&k!=='غير محدد');
+  if(sel && !list.includes(sel)) list.unshift(sel);
+  return list.map(k=>`<option value="${esc(k)}" ${k===sel?'selected':''}>${esc(k)}</option>`).join('');
+}
+
+async function reloadDash(){
+  const { data } = await sb.rpc('mj_dashboard');
+  if(data) S.dash=data;
+}
+
+/* ---------- edit ---------- */
+async function editStudent(id){
+  const { data:r, error } = await sb.rpc('mj_student',{p_id:id});
+  if(error || !r){ toast('مش لاقي السجل', true); return; }
+  openModal(`
+    <div class="m-head"><div><h3>تعديل بيانات المتدرب</h3><span>${esc(r.code||'بدون كود')} · آخر تحديث ${dt(r.updated_at||r.created_at)}</span></div>
+      <button class="x" id="mX" aria-label="إغلاق">${ico('x')}</button></div>
+    <div class="m-body">
+      <div class="f-grid">
+        <label class="fld wide"><span>الاسم</span><input id="fName" value="${esc(r.full_name||'')}" autocomplete="off"></label>
+        <label class="fld"><span>الكود</span><input id="fCode" value="${esc(r.code||'')}"></label>
+        <label class="fld"><span>التليفون</span><input id="fPhone" dir="ltr" inputmode="tel" value="${esc(r.phone||'')}"></label>
+        <label class="fld"><span>تليفون 2</span><input id="fPhone2" dir="ltr" inputmode="tel" value="${esc(r.mobile2||'')}"></label>
+        <label class="fld"><span>المحافظة</span><select id="fGov"><option value="">— بدون —</option>${govOptions(r.governorate_clean)}</select></label>
+        <label class="fld"><span>الدفعة</span><select id="fBatch"><option value="">— بدون —</option>${batchOptions(r.batch)}</select></label>
+        <label class="fld"><span>المدفوع (ج.م)</span><input id="fPaid" type="number" inputmode="decimal" value="${r.total_paid??''}"></label>
+        <label class="fld"><span>المتبقي (ج.م)</span><input id="fRem" type="number" inputmode="decimal" value="${r.remaining_amount??''}"></label>
+        <label class="fld"><span>تاريخ التسجيل</span><input id="fDate" type="date" value="${r.reg_date||''}"></label>
+      </div>
+      <div class="m-note">${ico('spark')} كل تعديل بيتسجل في سجل التدقيق — قبل وبعد.</div>
+    </div>
+    <div class="m-foot"><button class="btn" id="mCancel">إلغاء</button>
+      <button class="btn primary" id="mSave">${ico('save')} حفظ التعديل</button></div>`);
+  $('#mX').onclick=closeModal; $('#mCancel').onclick=closeModal;
+  $('#mSave').onclick=async()=>{
+    const body={
+      full_name:$('#fName').value.trim(), code:$('#fCode').value.trim(),
+      phone:$('#fPhone').value.trim(), mobile2:$('#fPhone2').value.trim(),
+      gov:$('#fGov').value, batch:$('#fBatch').value,
+      total_paid:$('#fPaid').value, remaining_amount:$('#fRem').value,
+      reg_date:$('#fDate').value
+    };
+    if(!body.full_name){ toast('الاسم مطلوب', true); $('#fName').focus(); return; }
+    const b=$('#mSave'); b.disabled=true; b.textContent='بيحفظ…';
+    const { data, error } = await sb.rpc('mj_student_save',{p_id:id,p:body});
+    if(error || !data || data.ok===false){
+      b.disabled=false; b.innerHTML=ico('save')+' حفظ التعديل';
+      toast('مش قادر أحفظ: '+((error&&error.message)||(data&&data.error)||''), true); return;
+    }
+    closeModal(); toast('تم حفظ تعديلات '+(body.full_name||'')); await reloadDash(); refreshCurrent();
+  };
+}
+
+/* ---------- delete ---------- */
+async function askDelete(id){
+  const { data:r } = await sb.rpc('mj_student',{p_id:id});
+  if(!r){ toast('مش لاقي السجل', true); return; }
+  openModal(`
+    <div class="m-head"><div><h3>تأكيد حذف المتدرب</h3><span>السجل هيختفي من كل القوايم والأرقام</span></div>
+      <button class="x" id="mX" aria-label="إغلاق">${ico('x')}</button></div>
+    <div class="m-body">
+      <div class="del-card">
+        <div class="av-sm">${esc(initials(r.full_name))}</div>
+        <div><b>${esc(r.full_name||'(بدون اسم)')}</b>
+          <span>${esc(r.code||'بدون كود')} · ${esc(r.governorate_clean||'غير محدد')} · ${esc(r.batch||'بدون دفعة')}</span></div>
+      </div>
+      <div class="m-note warn">${ico('undo')} الحذف قابل للتراجع — هتلاقي زرار «تراجع» في التوست بعد الحذف.</div>
+    </div>
+    <div class="m-foot"><button class="btn" id="mCancel">إلغاء</button>
+      <button class="btn danger" id="mDel">${ico('trash')} تأكيد الحذف</button></div>`);
+  $('#mX').onclick=closeModal; $('#mCancel').onclick=closeModal;
+  $('#mDel').onclick=async()=>{
+    const b=$('#mDel'); b.disabled=true; b.textContent='بيحذف…';
+    const { data, error } = await sb.rpc('mj_student_delete',{p_id:id});
+    if(error || !data || !data.ok){
+      b.disabled=false; b.innerHTML=ico('trash')+' تأكيد الحذف'; toast('مش قادر أحذف', true); return;
+    }
+    closeModal();
+    toast('اتحذف: '+(r.full_name||'السجل'), {action:{label:'تراجع', fn:async()=>{
+      const res=await sb.rpc('mj_student_restore',{p_id:id});
+      if(res.error){ toast('مش قادر أرجّع السجل', true); return; }
+      toast('رجّعت السجل'); await reloadDash(); refreshCurrent();
+    }}});
+    await reloadDash(); refreshCurrent();
+  };
+}
+
+/* ---------- lists ---------- */
+const LIST_META={
+  owing:{t:'مستحقات متأخرة', s:'متبقي على المتدربين — الأعلى أولاً'},
+  nophone:{t:'محتاجين متابعة', s:'عليهم متبقي ومفيش رقم تليفون'},
+  latest:{t:'أحدث التسجيلات', s:'آخر ما دخل السجل'},
+  new30:{t:'تسجيلات جديدة · ٣٠ يوم', s:'خلال آخر ٣٠ يوم'},
+  nogov:{t:'محافظة غير محددة', s:'حدد المحافظة من القايمة على طول'},
+  nodate:{t:'بدون تاريخ تسجيل', s:'اتفتح السجل وحدد التاريخ من التعديل'},
+  nobatch:{t:'بدون دفعة', s:'اربطهم بدفعة من التعديل'},
+  noname:{t:'سجلات بدون اسم', s:'محتاجة تصحيح'}
+};
+
+async function openList(kind){
+  let meta=LIST_META[kind]||LIST_META.latest;
+  if(kind==='new30' && !(S.dash&&S.dash.today&&S.dash.today.new30>0)){
+    kind='latest';
+    meta={t:'أحدث التسجيلات', s:'مفيش تسجيل جديد في آخر ٣٠ يوم — دي أحدث السجلات'};
+  }
+  S.list={kind, q:'', rows:[], total:0, offset:0, sum:0};
+  openModal(`
+    <div class="m-head"><div><h3>${esc(meta.t)}</h3><span>${esc(meta.s||'')}</span></div>
+      <button class="x" id="mX" aria-label="إغلاق">${ico('x')}</button></div>
+    <div class="m-tools">
+      <label class="inp">${ico('search')}<input id="lsQ" placeholder="ابحث بالاسم أو الكود أو التليفون…"></label>
+      <span class="chip" id="lsCount">—</span>
+    </div>
+    <div class="m-body" id="lsBody">${'<div class="sk" style="height:46px;margin:0 0 8px"></div>'.repeat(6)}</div>
+    <div class="m-foot" id="lsFoot" hidden><button class="btn" id="lsMore">عرض المزيد</button></div>`,'list');
+  $('#mX').onclick=closeModal;
+  let tmr=null;
+  $('#lsQ').oninput=e=>{ clearTimeout(tmr); const v=e.target.value.trim(); tmr=setTimeout(()=>{S.list.q=v; loadList(true);},280); };
+  $('#lsMore').onclick=()=>loadList(false);
+  loadList(true);
+}
+
+async function loadList(reset){
+  const st=S.list; if(!st) return;
+  const body=$('#lsBody'); if(!body) return;
+  if(reset){ st.offset=0; st.rows=[]; }
+  const { data, error } = await sb.rpc('mj_lists',{p_kind:st.kind,p_q:st.q||null,p_limit:40,p_offset:st.offset});
+  if(error){
+    body.innerHTML=`<div class="empty"><div class="ico">${ico('x')}</div><b>مش قادر أجيب القايمة</b><p>${esc(error.message)}</p></div>`; return;
+  }
+  const rows=(data&&data.rows)||[];
+  st.total=(data&&data.total)||0; st.sum=(data&&data.sum_remaining)||0;
+  st.rows = reset? rows : st.rows.concat(rows);
+  st.offset = st.rows.length;
+  $('#lsCount').textContent = nf(st.total)+' متدرب'+(Number(st.sum)>0?' · '+money(st.sum)+' ج.م':'');
+  body.innerHTML = st.rows.length ? st.rows.map(r=>{
+    const rem=Number(r.remaining||0), paid=Number(r.paid||0);
+    return `<div class="lrow" data-id="${r.id}">
+      <div class="av-sm">${esc(initials(r.full_name))}</div>
+      <div class="l-main"><b>${esc(r.full_name)}</b><span><span dir="ltr">${esc(r.phone||'بدون تليفون')}</span> · ${esc(r.gov||'غير محدد')}</span></div>
+      <div class="l-gov">${esc(r.batch||'بدون دفعة')}</div>
+      <div class="l-amt">${rem>0?money(rem)+' <small>متبقي</small>':money(paid)+' <small>مدفوع</small>'}</div>
+      ${st.kind==='nogov'?`<div class="l-fix"><select class="mini-sel" data-sel="${r.id}"><option value="">حدد المحافظة…</option>${govOptions('')}</select></div>`:''}
+    </div>`;}).join('')
+    : `<div class="empty"><div class="ico">${ico('check')}</div><b>مفيش سجلات في القايمة دي</b><p>${esc(st.q?'مفيش نتائج للبحث ده':'كل السجلات مظبوطة هنا')}</p></div>`;
+  $$('#lsBody .lrow').forEach(n=>n.onclick=(e)=>{
+    if(e.target.closest('select')) return;
+    closeModal(); openStudent(n.dataset.id);
+  });
+  $$('#lsBody [data-sel]').forEach(sl=>sl.onchange=async(e)=>{
+    const v=e.target.value, id=sl.dataset.sel; if(!v) return;
+    sl.disabled=true;
+    const { data:res, error:err } = await sb.rpc('mj_student_save',{p_id:id,p:{gov:v}});
+    if(err || !res || res.ok===false){ toast('مش قادر أحفظ', true); sl.disabled=false; return; }
+    toast('اتحددت المحافظة: '+v);
+    await reloadDash(); loadList(true);
+  });
+  const foot=$('#lsFoot');
+  if(foot) foot.hidden = st.rows.length>=st.total;
+}
+
+/* ---------- new course ---------- */
+function openCourseForm(){
+  openModal(`
+    <div class="m-head"><div><h3>كورس جديد</h3><span>هيظهر فورًا في البرامج والدفعات</span></div>
+      <button class="x" id="mX" aria-label="إغلاق">${ico('x')}</button></div>
+    <div class="m-body">
+      <div class="f-grid">
+        <label class="fld wide"><span>اسم الكورس</span><input id="cName" placeholder="مثال: أساسيات التمريض"></label>
+        <label class="fld"><span>عدد الجلسات</span><input id="cSess" type="number" inputmode="numeric" value="12"></label>
+        <label class="fld"><span>المصروفات (ج.م)</span><input id="cFee" type="number" inputmode="decimal" value=""></label>
+        <label class="fld wide"><span>وصف مختصر</span><input id="cDesc" placeholder="سطرين عن الكورس"></label>
+      </div>
+    </div>
+    <div class="m-foot"><button class="btn" id="mCancel">إلغاء</button>
+      <button class="btn primary" id="mSave">${ico('plus')} أضف الكورس</button></div>`);
+  $('#mX').onclick=closeModal; $('#mCancel').onclick=closeModal;
+  $('#mSave').onclick=async()=>{
+    const name=$('#cName').value.trim();
+    if(!name){ toast('اسم الكورس مطلوب', true); return; }
+    const b=$('#mSave'); b.disabled=true; b.textContent='بيضيف…';
+    const { error } = await sb.rpc('mj_add_course',{p_name:name,p_sessions:Number($('#cSess').value||0),p_fee:$('#cFee').value?Number($('#cFee').value):null,p_desc:$('#cDesc').value.trim()||null});
+    if(error){ b.disabled=false; b.innerHTML=ico('plus')+' أضف الكورس'; toast('مش قادر أضيف: '+error.message, true); return; }
+    closeModal(); toast('اتضاف الكورس: '+name); paintRoute('courses');
+  };
+}
+
 /* ---------- boot ---------- */
 async function init(){
   const boot=$('#boot');
@@ -176,9 +402,11 @@ function wireShell(){
   $('#paletteBg')?.addEventListener('click', closePalette);
   document.addEventListener('keydown', e=>{
     if((e.metaKey||e.ctrlKey) && e.key.toLowerCase()==='k'){ e.preventDefault(); openPalette(); }
-    if(e.key==='Escape'){ closePalette(); closeDrawer(); }
+    if(e.key==='Escape'){ closePalette(); closeDrawer(); closeModal(); }
   });
   $('#drawerBg')?.addEventListener('click', closeDrawer);
+  $('#backBtn')?.addEventListener('click', goBack);
+  $('#modalBg')?.addEventListener('click', closeModal);
 }
 
 function startClock(){
@@ -233,6 +461,10 @@ async function openStudent(id){
         <span class="chip gold">${esc(r.batch||'بدون دفعة')}</span>
         ${r.needs_review?'<span class="chip bad">مراجعة مطلوبة</span>':''}
       </div>
+      <div class="dr-tools">
+        <button class="btn sm" id="drEdit">${ico('edit')} تعديل البيانات</button>
+        <button class="btn sm danger" id="drDel">${ico('trash')} حذف</button>
+      </div>
       <div style="margin-top:14px">
         <div class="bar-track" style="height:8px"><div class="bar-fill" style="width:${pct}%"></div></div>
         <div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--dim);margin-top:6px">
@@ -260,6 +492,8 @@ async function openStudent(id){
       ${r.notes?`<div class="dr-sec"><h5>ملاحظات</h5><div class="kv"><div style="grid-column:1/-1"><b>${esc(r.notes)}</b></div></div></div>`:''}
     </div>`;
   $('#drClose').onclick=closeDrawer;
+  $('#drEdit').onclick=()=>{ closeDrawer(); editStudent(id); };
+  $('#drDel').onclick=()=>{ closeDrawer(); askDelete(id); };
 }
 
 document.addEventListener('DOMContentLoaded',()=>{ wirePalette(); init(); });
