@@ -21,11 +21,25 @@ async function renderHome(view){
       </div>
     </section>
 
+    <section class="today" id="todayStrip">
+      ${todaySkeleton('المستحقات المتأخرة')}
+      ${todaySkeleton('تسجيلات جديدة · ٣٠ يوم')}
+      ${todaySkeleton('محتاجين متابعة')}
+    </section>
+
     <section class="kpis" id="kpis">
       ${kpiSkeleton('المتدربون المسجّلون','users')}
-      ${kpiSkeleton('إجمالي المحصّل','wallet')}
+      ${kpiSkeleton('المحصّل من المستحق','wallet')}
       ${kpiSkeleton('المتبقي على المتدربين','clock')}
-      ${kpiSkeleton('سجلات محتاجة مراجعة','target')}
+      ${kpiSkeleton('نسبة التحصيل','target')}
+    </section>
+
+    <section class="card">
+      <div class="card-h">
+        <h3>خط زمني — التسجيل سنة بسنة</h3>
+        <span class="sub">الأخضر محصّل · الذهبي متبقي · دوس على أي سنة تفتح متدربيها</span>
+      </div>
+      <div class="card-b" id="yearChart"><div class="sk" style="height:230px"></div></div>
     </section>
 
     <section class="grid-2">
@@ -34,15 +48,15 @@ async function renderHome(view){
         <div class="card-b" id="govChart"><div class="sk" style="height:200px"></div></div>
       </div>
       <div class="card">
-        <div class="card-h"><h3>حالة السداد</h3><span class="sub">من إجمالي السجل</span></div>
-        <div class="card-b" id="payChart"><div class="sk" style="height:150px"></div></div>
+        <div class="card-h"><h3>بيانات ناقصة</h3><span class="sub">دوس على أي بند تفتح قايمته</span></div>
+        <div class="card-b" id="gapBox"><div class="sk" style="height:200px"></div></div>
       </div>
     </section>
 
     <section class="grid-2b">
       <div class="card">
-        <div class="card-h"><h3>التسجيلات حسب السنة</h3><span class="sub">من تاريخ التسجيل</span></div>
-        <div class="card-b" id="yearChart"><div class="sk" style="height:170px"></div></div>
+        <div class="card-h"><h3>حالة السداد</h3><span class="sub">من إجمالي السجل</span></div>
+        <div class="card-b" id="payChart"><div class="sk" style="height:150px"></div></div>
       </div>
       <div class="card">
         <div class="card-h"><h3>أحدث المتدربين</h3><span class="sub" id="recentSub">آخر ما دخل السجل</span></div>
@@ -80,53 +94,152 @@ function kpiSkeleton(label,icon){
     <div class="sk" style="height:32px;width:65%;margin-top:12px"></div>
     <div class="sk" style="height:10px;width:45%;margin-top:10px"></div></div>`;
 }
+function todaySkeleton(label){
+  return `<div class="t-tile sk-tile"><span class="t-lbl">${label}</span>
+    <div class="sk" style="height:26px;width:60%;margin-top:10px"></div></div>`;
+}
 
 function paintHome(d){
-  const rate = (d.paid+d.remaining)>0 ? Math.round(d.paid/(d.paid+d.remaining)*1000)/10 : 0;
-  const kpis=[
-    {label:'المتدربون المسجّلون', icon:'users', val:d.trainees, fmt:v=>nf(Math.round(v)), foot:`${nf(d.with_pay)} متدرب لهم سداد مسجّل`, sub:''},
-    {label:'إجمالي المحصّل', icon:'wallet', val:d.paid, fmt:v=>compact(v)+' ج.م', foot:'من الأقساط والدفعات', cls:''},
-    {label:'المتبقي على المتدربين', icon:'clock', val:d.remaining, fmt:v=>compact(v)+' ج.م', foot:`نسبة التحصيل ${rate}%`, cls:'gold'},
-    {label:'سجلات محتاجة مراجعة', icon:'target', val:d.review, fmt:v=>nf(Math.round(v)), foot:`${nf(d.govs)} محافظة · ${nf(d.batches)} دفعة`, cls:'blue'}
-  ];
-  $('#kpis').innerHTML = kpis.map((k,i)=>`
-    <div class="kpi" style="animation:rise .5s ${i*70}ms both">
-      <div class="kpi-top"><span class="kpi-ico ${k.cls||''}">${ico(k.icon)}</span>${k.label}</div>
-      <div class="kpi-val" id="kv${i}">—</div>
-      <div class="kpi-foot">${esc(k.foot)}</div>
-    </div>`).join('');
-  kpis.forEach((k,i)=>countUp($('#kv'+i), k.val, {fmt:k.fmt}));
+  const paid=Number(d.paid||0), rem=Number(d.remaining||0), due=Number(d.due||0)||1;
+  const rate = Math.round(paid/due*1000)/10;
+  const today = d.today||{}, gaps = d.gaps||{};
+
+  /* today layer */
+  const lastReg = today.last_reg ? dt(today.last_reg) : '—';
+  $('#todayStrip').innerHTML = `
+    <button class="t-tile" data-k="owing">
+      <span class="t-lbl">${ico('clock')} مستحقات متأخرة</span>
+      <b class="t-num">${nf(today.owing_n||0)}</b>
+      <span class="t-sub">${money(today.owing_amt||0)} ج.م لسه على المتدربين</span>
+      <span class="t-go">افتح القايمة ${ico('arrow')}</span>
+    </button>
+    <button class="t-tile" data-k="new30">
+      <span class="t-lbl">${ico('calendar')} تسجيلات جديدة · ٣٠ يوم</span>
+      <b class="t-num">${nf(today.new30||0)}</b>
+      <span class="t-sub">آخر تسجيل في السجل: ${esc(lastReg)}</span>
+      <span class="t-go">شوف أحدث التسجيلات ${ico('arrow')}</span>
+    </button>
+    <button class="t-tile gold" data-k="nophone">
+      <span class="t-lbl">${ico('phone')} محتاجين متابعة</span>
+      <b class="t-num">${nf(today.nophone_n||0)}</b>
+      <span class="t-sub">عليهم متبقي ومفيش رقم تليفون</span>
+      <span class="t-go">افتح القايمة ${ico('arrow')}</span>
+    </button>`;
+  $$('#todayStrip .t-tile').forEach(b=>b.onclick=()=>openList(b.dataset.k));
+
+  /* kpis */
+  $('#kpis').innerHTML = `
+    <div class="kpi" style="animation:rise .5s 0ms both">
+      <div class="kpi-top"><span class="kpi-ico">${ico('users')}</span>المتدربون المسجّلون</div>
+      <div class="kpi-val" id="kv0">—</div>
+      <div class="kpi-foot">${nf(d.with_pay)} متدرب لهم سداد مسجّل · ${nf(d.batches)} دفعة</div>
+    </div>
+    <div class="kpi" style="animation:rise .5s 70ms both">
+      <div class="kpi-top"><span class="kpi-ico">${ico('wallet')}</span>المحصّل من المستحق</div>
+      <div class="kpi-val" id="kv1">—</div>
+      <div class="kpi-foot">من أصل ${compact(due)} ج.م مستحق على السجل</div>
+      <div class="bar-track" style="height:7px;margin-top:10px"><div class="bar-fill" style="width:${Math.max(2,rate)}%"></div></div>
+    </div>
+    <div class="kpi" style="animation:rise .5s 140ms both">
+      <div class="kpi-top"><span class="kpi-ico gold">${ico('clock')}</span>المتبقي على المتدربين</div>
+      <div class="kpi-val" id="kv2">—</div>
+      <div class="kpi-foot">على ${nf(today.owing_n||0)} متدرب لسه بيسددوا</div>
+    </div>
+    <div class="kpi" style="animation:rise .5s 210ms both">
+      <div class="kpi-top"><span class="kpi-ico blue">${ico('target')}</span>نسبة التحصيل</div>
+      <div class="kpi-val" id="kv3">—</div>
+      <div class="kpi-foot">${nf(d.fully)} مسدد · ${nf(d.partial)} جزئي · ${nf(d.none)} لم يسدد</div>
+    </div>`;
+  countUp($('#kv0'), d.trainees, {fmt:v=>nf(Math.round(v))});
+  countUp($('#kv1'), paid, {fmt:v=>compact(v)+' ج.م'});
+  countUp($('#kv2'), rem, {fmt:v=>compact(v)+' ج.م'});
+  countUp($('#kv3'), rate, {fmt:v=>v.toFixed(1)+'%'});
 
   countUp($('#orbTrainees'), d.trainees, {fmt:v=>nf(Math.round(v))});
   countUp($('#orbBatches'), d.batches, {fmt:v=>nf(Math.round(v))});
   countUp($('#orbGovs'), d.govs, {fmt:v=>nf(Math.round(v))});
   countUp($('#orbRate'), rate, {fmt:v=>v.toFixed(1)+'%'});
 
-  $('#govChart').innerHTML = barChart(d.by_gov||[]);
-  $('#govSub').textContent = `أعلى ${(d.by_gov||[]).length} محافظات من ${nf(d.govs)}`;
-  $('#yearChart').innerHTML = areaChart(d.by_year||[]);
-  $('#batchChart').innerHTML = barChart((d.by_batch||[]).slice(0,8), true);
+  /* timeline */
+  $('#yearChart').innerHTML = yearTimeline(d.by_year||[]);
+  $$('#yearChart .tl-row').forEach(r=>r.onclick=()=>{
+    const y=r.dataset.y;
+    S.students={q:'',gov:'',batch:y,status:'',page:0,size:25};
+    setRoute('students');
+  });
 
-  const fully = d.fully||0, partial = d.partial||0, none = d.none||0;
+  /* governorates (unknown excluded, shown in the gaps card) */
+  const govs=(d.by_gov||[]).slice(0,10);
+  $('#govChart').innerHTML = barChart(govs);
+  $('#govSub').textContent = `أعلى ${govs.length} من ${nf(d.govs)} محافظة`;
+
+  /* data gaps */
+  $('#gapBox').innerHTML = `
+    <div class="gaps">
+      ${gapItem('nogov', gaps.no_gov, 'محافظة غير محددة', 'اتفتح وحدد المحافظة من القايمة')}
+      ${gapItem('nodate', gaps.no_date, 'بدون تاريخ تسجيل', 'اتفتح وحدد التاريخ من التعديل')}
+      ${gapItem('nobatch', gaps.no_batch, 'بدون دفعة', 'اتفتح واربطه بدفعة')}
+      ${gapItem('nophone', gaps.no_phone, 'بدون رقم تليفون', 'مفيش وسيلة تواصل معاهم')}
+    </div>
+    <div class="gap-note">${ico('spark')} «غير محدد» مش محافظة — متشال من رسم المحافظات واتحط هنا لوحده.</div>`;
+  $$('#gapBox .gap-i').forEach(b=>b.onclick=()=>openList(b.dataset.k));
+
+  /* payment donut */
   $('#payChart').innerHTML = donutChart([
-    {k:'مسدد بالكامل', n:fully, c:'#16c79a'},
-    {k:'سداد جزئي', n:partial, c:'#e2b866'},
-    {k:'لم يسدد', n:none, c:'#ff6b6b'}
+    {k:'مسدد بالكامل', n:d.fully||0, c:'#16c79a'},
+    {k:'سداد جزئي', n:d.partial||0, c:'#e2b866'},
+    {k:'لم يسدد', n:d.none||0, c:'#ff6b6b'}
   ]);
 
   $('#recentRows').innerHTML = (d.recent||[]).map(r=>`
-    <div class="row-i" data-name="${esc(r.full_name)}">
+    <div class="row-i" data-id="${r.id}">
       <div class="av-sm">${esc(initials(r.full_name))}</div>
-      <div class="meta"><b>${esc(r.full_name)}</b><span>${esc(r.governorate_clean||'—')} · ${esc(r.code||'بدون كود')}</span></div>
+      <div class="meta"><b>${esc(r.full_name)}</b><span>${esc(r.governorate_clean||'—')} · ${esc(r.batch||'بدون دفعة')}</span></div>
       <div class="end"><b>${money(r.total_paid)}</b><span>${dt(r.reg_date||r.created_at)}</span></div>
     </div>`).join('') || '<div class="empty"><p>لا يوجد سجلات بعد</p></div>';
+  $$('#recentRows .row-i[data-id]').forEach(n=>n.onclick=()=>openStudent(n.dataset.id));
 
   $('#topRows').innerHTML = (d.top_paid||[]).map(r=>`
-    <div class="row-i">
+    <div class="row-i" data-id="${r.id}">
       <div class="av-sm" style="background:linear-gradient(140deg,rgba(226,184,102,.3),rgba(120,90,30,.5));color:#ffe6b8">${esc(initials(r.full_name))}</div>
       <div class="meta"><b>${esc(r.full_name)}</b><span>${esc(r.governorate_clean||'—')}</span></div>
       <div class="end"><b style="color:var(--gold)">${money(r.total_paid)}</b><span>ج.م</span></div>
     </div>`).join('') || '<div class="empty"><p>—</p></div>';
+  $$('#topRows .row-i[data-id]').forEach(n=>n.onclick=()=>openStudent(n.dataset.id));
+
+  $('#batchChart').innerHTML = barChart((d.by_batch||[]).slice(0,8), true);
+}
+
+function gapItem(kind, n, label, hint){
+  return `<button class="gap-i" data-k="${kind}">
+    <b>${nf(n||0)}</b>
+    <span class="g-l">${esc(label)}</span>
+    <span class="g-h">${esc(hint)}</span>
+    <i class="g-arrow">${ico('arrow')}</i>
+  </button>`;
+}
+
+/* year-by-year timeline: green = collected, gold = still owed */
+function yearTimeline(rows){
+  if(!rows.length) return '<div class="empty"><p>لا توجد بيانات</p></div>';
+  const max=Math.max(...rows.map(r=>Number(r.paid||0)+Number(r.remaining||0)),1);
+  const maxN=Math.max(...rows.map(r=>Number(r.n||0)),1);
+  return `<div class="tl">${rows.map((r,i)=>{
+    const paid=Number(r.paid||0), rem=Number(r.remaining||0), tot=paid+rem;
+    const w=Math.max(2,(tot/max)*100), pw=tot?Math.max(0,(paid/tot)*100):0;
+    const y=r.k, lab=`${y}/${String((Number(y)+1)).slice(2)}`;
+    return `<div class="tl-row" data-y="${esc(y)}" title="${esc(lab)} · ${nf(r.n)} متدرب">
+      <span class="tl-y">${esc(lab)}</span>
+      <span class="tl-bar">
+        <i class="tl-paid" style="width:${(w*pw/100).toFixed(1)}%;animation-delay:${i*45}ms"></i>
+        <i class="tl-rem" style="width:${(w-w*pw/100).toFixed(1)}%;animation-delay:${i*45+90}ms"></i>
+      </span>
+      <span class="tl-n">${nf(r.n)}</span>
+      <span class="tl-m">${compact(paid)}</span>
+    </div>`;}).join('')}
+    <div class="tl-foot"><span>${nf(rows.reduce((a,r)=>a+Number(r.n||0),0))} متدرب بدفعة مسجّلة</span>
+      <span>أقصى سنة: ${esc(rows[rows.length-1].k)}/${String(Number(rows[rows.length-1].k)+1).slice(2)}</span></div>
+  </div>`;
 }
 
 /* ---------- STUDENTS ---------- */
@@ -154,8 +267,8 @@ function renderStudents(view){
         <span class="sub" style="margin-inline-start:auto" id="stPageInfo">—</span>
       </div>
       <div class="tbl-wrap"><table class="tbl">
-        <thead><tr><th>المتدرب</th><th>المحافظة</th><th>الدفعة</th><th>المدفوع</th><th>المتبقي</th><th>الحالة</th><th>التسجيل</th></tr></thead>
-        <tbody id="stBody">${'<tr>'+'<td colspan="7"><div class="sk" style="height:22px"></div></td>'.repeat(1)+'</tr>'.repeat(1)}</tbody>
+        <thead><tr><th>المتدرب</th><th>المحافظة</th><th>الدفعة</th><th>المدفوع</th><th>المتبقي</th><th>الحالة</th><th>التسجيل</th><th class="th-act">تعديل</th></tr></thead>
+        <tbody id="stBody">${'<tr><td colspan="8"><div class="sk" style="height:24px"></div></td></tr>'.repeat(6)}</tbody>
       </table></div>
       <div class="pager"><span id="stRange">—</span><div class="pg" id="stPager"></div></div>
     </section>`;
@@ -171,26 +284,35 @@ function renderStudents(view){
 
 async function loadStudents(){
   const st=S.students, body=$('#stBody'); if(!body) return;
-  body.innerHTML = Array.from({length:8}).map(()=>`<tr><td colspan="7"><div class="sk" style="height:24px"></div></td></tr>`).join('');
+  body.innerHTML = Array.from({length:6}).map(()=>`<tr><td colspan="8"><div class="sk" style="height:24px"></div></td></tr>`).join('');
   const from=st.page*st.size, to=from+st.size-1;
   const { data:res, error } = await sb.rpc('mj_students',{p_q:st.q||null,p_gov:st.gov||null,p_batch:st.batch||null,p_status:st.status||null,p_limit:st.size,p_offset:from});
-  if(error){ body.innerHTML=`<tr><td colspan="7"><div class="empty"><b>خطأ في التحميل</b><p>${esc(error.message)}</p></div></td></tr>`; return; }
+  if(error){ body.innerHTML=`<tr><td colspan="8"><div class="empty"><b>خطأ في التحميل</b><p>${esc(error.message)}</p></div></td></tr>`; return; }
   const rows=(res&&res.rows)||[]; const total=(res&&res.total)||0; const pages=Math.max(1,Math.ceil(total/st.size));
   body.innerHTML = rows.length? rows.map(r=>{
     const paid=Number(r.total_paid||0), rem=Number(r.remaining_amount||0);
     const state = rem<=0 && paid>0 ? ['ok','مسدد'] : (paid>0?['warn','جزئي']:(rem>0?['bad','لم يسدد']:['','—']));
     return `<tr data-id="${r.id}">
       <td><div class="cell-name"><div class="av-sm">${esc(initials(r.full_name))}</div>
-        <div><b>${esc(r.full_name)}</b><span>${esc(r.code||'—')} · ${esc(r.phone||'')}</span></div></div></td>
+        <div><b>${esc(r.full_name)}</b><span dir="ltr">${esc(r.code||'—')} · ${esc(r.phone||'')}</span></div></div></td>
       <td>${esc(r.governorate_clean||'—')}</td>
       <td><span class="chip">${esc(r.batch||'—')}</span></td>
       <td class="money">${money(paid)}</td>
       <td class="money ${rem>0?'':'mut'}">${money(rem)}</td>
       <td><span class="chip ${state[0]}">${state[1]}</span>${r.needs_review?' <span class="chip bad">مراجعة</span>':''}</td>
-      <td style="color:var(--dim)">${dt(r.reg_date)}</td>
+      <td class="c-reg" style="color:var(--dim)">${dt(r.reg_date)}</td>
+      <td class="c-act"><div class="ract">
+        <button class="ra" data-edit="${r.id}" title="تعديل">${ico('edit')}</button>
+        <button class="ra danger" data-del="${r.id}" title="حذف">${ico('trash')}</button>
+      </div></td>
     </tr>`; }).join('')
-    : `<tr><td colspan="7"><div class="empty"><div class="ico">${ico('search')}</div><b>مفيش نتائج مطابقة</b><p>جرّب اسم أقصر أو شيل الفلاتر.</p></div></td></tr>`;
-  $$('#stBody tr[data-id]').forEach(tr=>tr.onclick=()=>openStudent(tr.dataset.id));
+    : `<tr><td colspan="8"><div class="empty"><div class="ico">${ico('search')}</div><b>مفيش نتائج مطابقة</b><p>جرّب اسم أقصر أو شيل الفلاتر.</p></div></td></tr>`;
+  $$('#stBody tr[data-id]').forEach(tr=>tr.onclick=(e)=>{
+    if(e.target.closest('.ract')) return;
+    openStudent(tr.dataset.id);
+  });
+  $$('#stBody [data-edit]').forEach(b=>b.onclick=(e)=>{ e.stopPropagation(); editStudent(b.dataset.edit); });
+  $$('#stBody [data-del]').forEach(b=>b.onclick=(e)=>{ e.stopPropagation(); askDelete(b.dataset.del); });
 
   $('#stCount').textContent = nf(total)+' متدرب';
   $('#stRange').textContent = total? `${nf(from+1)}–${nf(Math.min(to+1,total))} من ${nf(total)}` : 'لا نتائج';
@@ -211,18 +333,28 @@ async function renderCourses(view){
       <div class="hero-txt">
         <span class="hero-eyebrow">${ico('book')} البرامج التدريبية</span>
         <h2 style="font-size:25px;margin:10px 0 4px">الكورسات، الدفعات، والكليات</h2>
-        <p>هيكل المركز الحقيقي: ${esc('كل دفعة مربوطة بكلية ومحافظة')}. أضف كورس ويظهر فورًا في التسجيل والحضور.</p>
+        <p>هيكل المركز الحقيقي: كل دفعة مربوطة بكلية ومحافظة. أضف كورس ويظهر فورًا في التسجيل والحضور.</p>
       </div>
       <div class="hero-actions" style="margin:0">
         <button class="btn primary" id="addCourse">${ico('plus')} كورس جديد</button>
       </div>
     </section>
     <section class="card">
-      <div class="card-h"><h3>الكورسات</h3><span class="sub" id="crsSub">—</span></div>
+      <div class="card-h" style="gap:12px;flex-wrap:wrap">
+        <h3>الكورسات</h3><span class="sub" id="crsSub">—</span>
+        <div class="toolbar" style="margin-inline-start:auto">
+          <label class="inp">${ico('search')}<input id="crsQ" placeholder="ابحث باسم الكورس…"></label>
+        </div>
+      </div>
       <div class="card-b" id="crsList"><div class="courses">${'<div class="sk" style="height:150px"></div>'.repeat(3)}</div></div>
     </section>
     <section class="card">
-      <div class="card-h"><h3>الدفعات الدراسية</h3><span class="sub">عدد المتدربين في كل دفعة — من السجل</span></div>
+      <div class="card-h" style="gap:12px;flex-wrap:wrap">
+        <h3>الدفعات الدراسية</h3><span class="sub">عدد المتدربين في كل دفعة — من السجل</span>
+        <div class="toolbar" style="margin-inline-start:auto">
+          <label class="inp">${ico('search')}<input id="batQ" placeholder="ابحث باسم الدفعة…"></label>
+        </div>
+      </div>
       <div class="card-b"><div class="courses" id="cohortGrid">${'<div class="sk" style="height:110px"></div>'.repeat(3)}</div></div>
     </section>`;
 
@@ -231,7 +363,10 @@ async function renderCourses(view){
   const { data:cat } = await sb.rpc('mj_catalog');
   const courses=(cat&&cat.courses)||[], cohorts=(cat&&cat.cohorts)||[], faculties=(cat&&cat.faculties)||[];
   $('#crsSub').textContent = `${nf((courses||[]).length)} كورس · ${nf((cohorts||[]).length)} دفعة · ${nf((faculties||[]).length)} كلية`;
-  $('#crsList').innerHTML = (courses&&courses.length) ? `<div class="courses">${courses.map(c=>`
+
+  const drawCourses=(q)=>{
+    const list=(courses||[]).filter(c=>!q || String(c.name||'').toLowerCase().includes(q.toLowerCase()));
+    $('#crsList').innerHTML = list.length ? `<div class="courses">${list.map(c=>`
       <div class="course">
         <h4>${esc(c.name)}</h4>
         <div style="color:var(--muted);font-size:12.5px;min-height:34px">${esc((c.description||'').slice(0,90)||'بدون وصف')}</div>
@@ -239,42 +374,37 @@ async function renderCourses(view){
         <div class="cfoot"><span class="chip ${c.active?'ok':'bad'}">${c.active?'مفتوح':'مغلق'}</span>
           <span style="font-size:11.5px;color:var(--dim)">${c.start_date?dt(c.start_date):'بدون موعد'}</span></div>
       </div>`).join('')}</div>`
-    : `<div class="empty"><div class="ico">${ico('book')}</div><b>مفيش كورسات مسجّلة لسه</b>
-        <p>أضف أول كورس (اسم، عدد جلسات، مصروفات) وهيبقى جاهز للتسجيل والحضور والشهادة.</p>
-        <button class="btn primary" onclick="openCourseForm()">${ico('plus')} أضف كورس</button></div>`;
+      : (courses&&courses.length)
+        ? `<div class="empty"><div class="ico">${ico('search')}</div><b>مفيش كورس بالاسم ده</b><p>جرّب كلمة أقصر.</p></div>`
+        : `<div class="empty"><div class="ico">${ico('book')}</div><b>مفيش كورسات مسجّلة لسه</b>
+            <p>أضف أول كورس (اسم، عدد جلسات، مصروفات) وهيبقى جاهز للتسجيل والحضور والشهادة.</p>
+            <button class="btn primary" onclick="openCourseForm()">${ico('plus')} أضف كورس</button></div>`;
+  };
+  drawCourses('');
 
   const batches=(S.dash&&S.dash.by_batch)||[];
-  $('#cohortGrid').innerHTML = batches.length ? batches.map(b=>`
-    <div class="course" style="padding:16px">
-      <h4 style="font-size:14.5px">دفعة ${esc(b.k)}</h4>
-      <div class="cmeta"><div><b>${nf(b.n)}</b>متدرب</div><div><b>${Math.round((b.n/((S.dash&&S.dash.trainees)||1))*100)}%</b>من السجل</div></div>
-      <div class="cfoot"><span class="chip ok">نشطة</span></div>
-    </div>`).join('') : (cohorts||[]).map(c=>`
-    <div class="course" style="padding:16px">
-      <h4 style="font-size:14.5px">${esc(c.name)}</h4>
-      <div class="cmeta"><div><b>${nf(c.n||0)}</b>متدرب</div><div><b>${esc((c.start_year||'')+'-'+(c.end_year||''))}</b>الفترة</div></div>
-      <div class="cfoot"><span class="chip ${c.active?'ok':''}">${c.active?'نشطة':'مغلقة'}</span></div>
-    </div>`).join('') || '<div class="empty"><p>لا دفعات</p></div>';
-}
+  const drawBatches=(q)=>{
+    const list=batches.filter(b=>!q || String(b.k||'').toLowerCase().includes(q.toLowerCase()));
+    $('#cohortGrid').innerHTML = list.length ? list.map(b=>`
+      <div class="course" style="padding:16px;cursor:pointer" data-batch="${esc(b.k)}">
+        <h4 style="font-size:14.5px">دفعة ${esc(b.k)}</h4>
+        <div class="cmeta"><div><b>${nf(b.n)}</b>متدرب</div><div><b>${Math.round((b.n/((S.dash&&S.dash.trainees)||1))*100)}%</b>من السجل</div></div>
+        <div class="cfoot"><span class="chip ok">نشطة</span><span style="font-size:11.5px;color:var(--dim)">افتح المتدربين ${ico('arrow')}</span></div>
+      </div>`).join('')
+      : (cohorts||[]).map(c=>`
+      <div class="course" style="padding:16px">
+        <h4 style="font-size:14.5px">${esc(c.name)}</h4>
+        <div class="cmeta"><div><b>${nf(c.n||0)}</b>متدرب</div><div><b>${esc((c.start_year||'')+'-'+(c.end_year||''))}</b>الفترة</div></div>
+        <div class="cfoot"><span class="chip ${c.active?'ok':''}">${c.active?'نشطة':'مغلقة'}</span></div>
+      </div>`).join('') || '<div class="empty"><p>لا دفعات</p></div>';
+    $$('#cohortGrid [data-batch]').forEach(n=>n.onclick=()=>{
+      S.students={q:'',gov:'',batch:n.dataset.batch,status:'',page:0,size:25};
+      setRoute('students');
+    });
+  };
+  drawBatches('');
 
-/* ---------- coming soon ---------- */
-function renderSoon(view,item){
-  const roadmap = {
-    crm:['Leads والمتابعة','مراحل البيع','حملات وواتساب'],
-    instructors:['ملفات المدربين','توزيع المجموعات','المستحقات'],
-    attendance:['حضور بالجلسة','الامتحانات','التقييمات'],
-    finance:['الإيرادات والمصروفات','الأقساط والتحصيل','تقارير مالية'],
-    certificates:['إصدار الشهادة','التحقق بالكود','الطباعة'],
-    reports:['تقارير جاهزة','مؤشرات الأداء','تصدير'],
-    site:['صفحة البرامج','حجز أونلاين','ربط بالـCRM'],
-    portal:['دخول الطالب','كورساته ودرجاته','الشهادة'],
-    settings:['بيانات المركز','المستخدمون والصلاحيات','الفروع']
-  }[item.id]||['قيد التخطيط'];
-  view.innerHTML = `<section class="card"><div class="soon">
-    <div class="ring">${ico(item.icon||'layers')}</div>
-    <h2>${esc(S.lang==='ar'?item.ar:item.en)}</h2>
-    <p>الوحدة دي جوه خطة النظام ومربوطة بنفس قاعدة البيانات — بنبنيها على مراحل بعد ما وحدات الطلاب والكورسات والمالية تثبت.</p>
-    <div class="steps">${roadmap.map(s=>`<span>${esc(s)}</span>`).join('')}</div>
-    <button class="btn" onclick="setRoute('students')">${ico('users')} شوف سجل المتدربين الشغال</button>
-  </div></section>`;
+  let t1=null,t2=null;
+  $('#crsQ').oninput=e=>{ clearTimeout(t1); const v=e.target.value.trim(); t1=setTimeout(()=>drawCourses(v),200); };
+  $('#batQ').oninput=e=>{ clearTimeout(t2); const v=e.target.value.trim(); t2=setTimeout(()=>drawBatches(v),200); };
 }
