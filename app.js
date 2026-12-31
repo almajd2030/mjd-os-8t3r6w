@@ -303,11 +303,12 @@ async function openList(kind){
       <span class="chip" id="lsCount">—</span>
     </div>
     <div class="m-body" id="lsBody">${'<div class="sk" style="height:46px;margin:0 0 8px"></div>'.repeat(6)}</div>
-    <div class="m-foot" id="lsFoot" hidden><button class="btn" id="lsMore">عرض المزيد</button></div>`,'list');
+    <div class="m-foot" id="lsFoot"><button class="btn" id="lsHome" style="margin-inline-end:auto">${ico('home')} الرئيسية</button><button class="btn" id="lsMore">عرض المزيد</button></div>`,'list');
   $('#mX').onclick=closeModal;
   let tmr=null;
   $('#lsQ').oninput=e=>{ clearTimeout(tmr); const v=e.target.value.trim(); tmr=setTimeout(()=>{S.list.q=v; loadList(true);},280); };
   $('#lsMore').onclick=()=>loadList(false);
+  $('#lsHome').onclick=()=>{ closeModal(); setRoute('home'); };
   loadList(true);
 }
 
@@ -346,8 +347,8 @@ async function loadList(reset){
     toast('اتحددت المحافظة: '+v);
     await reloadDash(); loadList(true);
   });
-  const foot=$('#lsFoot');
-  if(foot) foot.hidden = st.rows.length>=st.total;
+  const more=$('#lsMore');
+  if(more) more.hidden = st.rows.length>=st.total;
 }
 
 /* ---------- new course ---------- */
@@ -490,6 +491,10 @@ async function openStudent(id){
           :`<div class="empty" style="padding:20px"><p>مفيش أقساط مسجّلة لسه على السجل ده.</p></div>`}
       </div>
       ${r.notes?`<div class="dr-sec"><h5>ملاحظات</h5><div class="kv"><div style="grid-column:1/-1"><b>${esc(r.notes)}</b></div></div></div>`:''}
+      <div class="endnav in-drawer">
+        <button class="btn" onclick="closeDrawer()">${ico('back')} رجوع</button>
+        <button class="btn primary" onclick="closeDrawer();setRoute('home')">${ico('home')} الرئيسية</button>
+      </div>
     </div>`;
   $('#drClose').onclick=closeDrawer;
   $('#drEdit').onclick=()=>{ closeDrawer(); editStudent(id); };
