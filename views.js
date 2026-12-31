@@ -222,7 +222,7 @@ async function renderCourses(view){
       <div class="card-b" id="crsList"><div class="courses">${'<div class="sk" style="height:150px"></div>'.repeat(3)}</div></div>
     </section>
     <section class="card">
-      <div class="card-h"><h3>الدفعات التدريبية</h3><span class="sub">مربوطة بسجل المتدربين</span></div>
+      <div class="card-h"><h3>الدفعات الدراسية</h3><span class="sub">عدد المتدربين في كل دفعة — من السجل</span></div>
       <div class="card-b"><div class="courses" id="cohortGrid">${'<div class="sk" style="height:110px"></div>'.repeat(3)}</div></div>
     </section>`;
 
@@ -243,34 +243,18 @@ async function renderCourses(view){
         <p>أضف أول كورس (اسم، عدد جلسات، مصروفات) وهيبقى جاهز للتسجيل والحضور والشهادة.</p>
         <button class="btn primary" onclick="openCourseForm()">${ico('plus')} أضف كورس</button></div>`;
 
-  $('#cohortGrid').innerHTML = (cohorts||[]).map(c=>`
+  const batches=(S.dash&&S.dash.by_batch)||[];
+  $('#cohortGrid').innerHTML = batches.length ? batches.map(b=>`
+    <div class="course" style="padding:16px">
+      <h4 style="font-size:14.5px">دفعة ${esc(b.k)}</h4>
+      <div class="cmeta"><div><b>${nf(b.n)}</b>متدرب</div><div><b>${Math.round((b.n/((S.dash&&S.dash.trainees)||1))*100)}%</b>من السجل</div></div>
+      <div class="cfoot"><span class="chip ok">نشطة</span></div>
+    </div>`).join('') : (cohorts||[]).map(c=>`
     <div class="course" style="padding:16px">
       <h4 style="font-size:14.5px">${esc(c.name)}</h4>
       <div class="cmeta"><div><b>${nf(c.n||0)}</b>متدرب</div><div><b>${esc((c.start_year||'')+'-'+(c.end_year||''))}</b>الفترة</div></div>
       <div class="cfoot"><span class="chip ${c.active?'ok':''}">${c.active?'نشطة':'مغلقة'}</span></div>
     </div>`).join('') || '<div class="empty"><p>لا دفعات</p></div>';
-}
-
-function openCourseForm(){
-  const dr=$('#drawer'); $('#drawerWrap').hidden=false;
-  dr.innerHTML=`<div class="dr-head"><button class="x" id="drClose">${ico('x')}</button>
-      <div class="dr-id"><div class="dr-av">${ico('book')}</div><div><h3>كورس جديد</h3><span>هيظهر فورًا في الكورسات والتسجيل</span></div></div></div>
-    <div class="dr-body">
-      <label class="field"><span>اسم الكورس</span><input id="cName" placeholder="مثال: أساسيات التمريض"></label>
-      <label class="field"><span>عدد الجلسات</span><input id="cSess" type="number" min="1" value="12" dir="ltr"></label>
-      <label class="field"><span>المصروفات (ج.م)</span><input id="cFee" type="number" min="0" step="50" value="1500" dir="ltr"></label>
-      <label class="field"><span>وصف مختصر</span><input id="cDesc" placeholder="اختياري"></label>
-      <button class="btn-primary" id="cSave"><span>حفظ الكورس</span></button>
-    </div>`;
-  $('#drClose').onclick=closeDrawer;
-  $('#cSave').onclick=async()=>{
-    const name=$('#cName').value.trim(); if(!name) return toast('اكتب اسم الكورس',true);
-    const btn=$('#cSave'); btn.classList.add('busy');
-    const { error } = await sb.rpc('mj_add_course',{p_name:name,p_sessions:Number($('#cSess').value)||null,p_fee:Number($('#cFee').value)||null,p_desc:$('#cDesc').value.trim()||null});
-    btn.classList.remove('busy');
-    if(error) return toast(error.message,true);
-    closeDrawer(); toast('اتضاف الكورس'); renderCourses($('#view'));
-  };
 }
 
 /* ---------- coming soon ---------- */
