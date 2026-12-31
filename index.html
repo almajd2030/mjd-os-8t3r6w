@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>نظام المجد — إدارة مركز التدريب</title>
+<meta name="description" content="نظام متكامل لإدارة وتشغيل مؤسسة المجد للتدريب وتنمية المهارات">
+<meta name="theme-color" content="#07110f">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css?v=1">
+<link rel="stylesheet" href="ui.css?v=1">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="bg1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#19c79b"/><stop offset="1" stop-color="#0c6f57"/></linearGradient></defs></svg>
+
+<!-- ===== boot splash ===== -->
+<div id="boot" class="boot">
+  <div class="boot-mark">
+    <svg viewBox="0 0 64 64" class="boot-logo" aria-hidden="true">
+      <defs><linearGradient id="bg1" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#19c79b"/><stop offset="1" stop-color="#0c6f57"/></linearGradient></defs>
+      <path d="M32 4l22 8v18c0 14-9.5 24.5-22 30C19.5 54.5 10 44 10 30V12z" fill="url(#bg1)" opacity=".95"/>
+      <path d="M22 40V24l10 8 10-8v16" fill="none" stroke="#0a1b17" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <div class="boot-rings"><i></i><i></i><i></i></div>
+  </div>
+  <div class="boot-name">نظام <b>المجد</b></div>
+  <div class="boot-sub">إدارة وتشغيل مركز التدريب</div>
+  <div class="boot-bar"><span></span></div>
+</div>
+
+<!-- ===== app shell ===== -->
+<div id="app" class="app" hidden>
+  <aside class="sidebar" id="sidebar">
+    <div class="sb-brand">
+      <svg viewBox="0 0 64 64" class="sb-logo" aria-hidden="true">
+        <path d="M32 4l22 8v18c0 14-9.5 24.5-22 30C19.5 54.5 10 44 10 30V12z" fill="url(#bg1)"/>
+        <path d="M22 40V24l10 8 10-8v16" fill="none" stroke="#0a1b17" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <div class="sb-brand-txt"><b>المجد</b><span>نظام إدارة المركز</span></div>
+      <button class="sb-collapse" id="collapseBtn" aria-label="تصغير القائمة">
+        <svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>
+      </button>
+    </div>
+    <nav class="sb-nav" id="nav"></nav>
+    <div class="sb-foot">
+      <div class="sb-user" id="userChip">
+        <div class="av" id="userAv">م</div>
+        <div class="sb-user-txt"><b id="userName">—</b><span id="userRole">—</span></div>
+      </div>
+      <button class="sb-logout" id="logoutBtn" title="خروج">
+        <svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>
+      </button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <button class="tb-burger" id="burger" aria-label="القائمة"><svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+      <div class="tb-title"><h1 id="pageTitle">الرئيسية</h1><span id="pageCrumb">نظرة عامة على المركز</span></div>
+      <div class="tb-search" id="searchBox">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <input id="globalSearch" placeholder="ابحث عن متدرب، كود، رقم تليفون…" readonly>
+        <kbd>⌘K</kbd>
+      </div>
+      <div class="tb-actions">
+        <div class="live-pill" id="livePill"><i></i><span>متصل</span></div>
+        <div class="clock" id="clock">—</div>
+        <button class="icon-btn" id="langBtn" title="تغيير اللغة"><span>EN</span></button>
+        <button class="icon-btn" id="refreshBtn" title="تحديث البيانات"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 11-3-6.7"/><path d="M21 3v6h-6"/></svg></button>
+      </div>
+    </header>
+
+    <div id="view" class="view"></div>
+  </main>
+
+  <div class="drawer-wrap" id="drawerWrap" hidden>
+    <div class="drawer-bg" id="drawerBg"></div>
+    <aside class="drawer" id="drawer"></aside>
+  </div>
+
+  <div class="palette-wrap" id="paletteWrap" hidden>
+    <div class="palette-bg" id="paletteBg"></div>
+    <div class="palette" role="dialog" aria-label="بحث سريع">
+      <div class="pal-input">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <input id="palInput" placeholder="اكتب اسم متدرب أو كود أو رقم تليفون…">
+        <kbd>ESC</kbd>
+      </div>
+      <div class="pal-results" id="palResults"></div>
+    </div>
+  </div>
+
+  <div class="toasts" id="toasts"></div>
+</div>
+
+<script src="supabase.js?v=1"></script>
+<script src="app.js?v=1"></script>
+<script src="views.js?v=1"></script>
+</body>
+</html>
