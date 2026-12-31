@@ -287,3 +287,18 @@ img,svg,video,table{max-width:100%}
   .donut-wrap{gap:12px}
   .legend{font-size:12px}
 }
+
+/* mobile tables */
+@media (max-width:760px){
+  table.tbl th:nth-child(3),table.tbl td:nth-child(3),
+  table.tbl th:nth-child(4),table.tbl td:nth-child(4),
+  table.tbl th:nth-child(7),table.tbl td:nth-child(7){display:none}
+  table.tbl{font-size:12.5px}
+  table.tbl th,table.tbl td{padding:9px 8px}
+  .cell-name{min-width:0;gap:8px}
+  .cell-name b{font-size:12.5px}
+  .cell-name span{font-size:10.5px}
+  .av-sm{width:26px;height:26px;font-size:11px}
+  .pager{padding:10px 12px;flex-wrap:wrap;gap:6px}
+  .seg button{padding:6px 10px;font-size:12px}
+}
