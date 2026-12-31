@@ -377,6 +377,71 @@ function openCourseForm(){
   };
 }
 
+
+/* ---------- PWA: install ---------- */
+let BIP=null;
+function isStandalone(){ return matchMedia('(display-mode: standalone)').matches || navigator.standalone===true; }
+function wireInstall(){
+  const btn=$('#installBtn');
+  if(isStandalone()){ btn?.remove(); return; }
+  window.addEventListener('beforeinstallprompt', e=>{ e.preventDefault(); BIP=e; if(btn) btn.hidden=false; });
+  window.addEventListener('appinstalled', ()=>{ toast('تم تثبيت النظام على الجهاز'); if(btn) btn.hidden=true; });
+  if(btn) btn.onclick=async()=>{
+    if(!BIP){ installHelp(); return; }
+    BIP.prompt();
+    try{ const r=await BIP.userChoice; if(r && r.outcome==='accepted' && btn) btn.hidden=true; }catch(e){}
+    BIP=null;
+  };
+}
+function installHelp(){
+  openModal(`
+    <div class="m-head"><div><h3>تثبيت النظام على الجهاز</h3><span>مرة واحدة، وبعدها بيفتح من أيقونة على الديسكتوب</span></div>
+      <button class="x" id="mX" aria-label="إغلاق">${ico('x')}</button></div>
+    <div class="m-body">
+      <div class="steps-list">
+        <div class="step-i"><b>1</b><div><b>افتح اللينك على كروم أو إيدج</b><span>على الويندوز</span></div></div>
+        <div class="step-i"><b>2</b><div><b>دوس زرار «تثبيت» اللي فوق</b><span>أو من منيو المتصفح: تثبيت التطبيق / Install app</span></div></div>
+        <div class="step-i"><b>3</b><div><b>وافق على التثبيت</b><span>هتلاقي أيقونة «المجد» على الديسكتوب وفي قائمة ابدأ</span></div></div>
+        <div class="step-i"><b>4</b><div><b>ويندوز ٧ / كروم ١٠٩</b><span>لو زرار التثبيت مش ظاهر: منيو ⋮ ← Create shortcut ← علّم «Open as window» ← Create</span></div></div>
+      </div>
+      <div class="m-note">${ico('spark')} البيانات على السيرفر، فأي تعديل من أي جهاز يظهر في التاني أول ما الصفحة تتحدث أو ترجع للتركيز.</div>
+    </div>
+    <div class="m-foot"><button class="btn primary" id="mCancel">تمام</button></div>`);
+  $('#mX').onclick=closeModal; $('#mCancel').onclick=closeModal;
+}
+
+/* ---------- live sync across devices ---------- */
+let LAST_SYNC=0, SYNCING=false;
+function setOffline(on){
+  const b=$('#offlineBar'); if(b) b.hidden=!on;
+  const p=$('#livePill');
+  if(p){ p.classList.toggle('off',on); const t=p.querySelector('span'); if(t) t.textContent = on?'بدون اتصال':'متصل'; }
+}
+async function syncNow(force){
+  if(SYNCING) return;
+  const now=Date.now();
+  if(!force && now-LAST_SYNC<15000) return;
+  SYNCING=true; LAST_SYNC=now;
+  try{
+    await reloadDash();
+    if(S.route==='home'){ paintRoute('home'); }
+    else if(S.route==='students' && $('#stBody')){ loadStudents(); }
+    setOffline(!navigator.onLine);
+  }catch(e){}
+  SYNCING=false;
+}
+function wireSync(){
+  document.addEventListener('visibilitychange',()=>{ if(!document.hidden) syncNow(); });
+  window.addEventListener('focus',()=>syncNow());
+  window.addEventListener('online',()=>{ setOffline(false); syncNow(true); toast('رجع الاتصال — البيانات اتحدثت'); });
+  window.addEventListener('offline',()=>setOffline(true));
+  setInterval(()=>{ if(!document.hidden) syncNow(); }, 120000);
+}
+
+/* offline cache of last dashboard */
+function saveDash(d){ try{ localStorage.setItem('mjd_dash', JSON.stringify({ts:Date.now(), d})); }catch(e){} }
+function readDash(){ try{ const s=localStorage.getItem('mjd_dash'); if(!s) return null; const o=JSON.parse(s); return o&&o.d?o.d:null; }catch(e){ return null; } }
+
 /* ---------- boot ---------- */
 async function init(){
   const boot=$('#boot');
@@ -385,7 +450,8 @@ async function init(){
   $('#userRole').textContent='مالك المركز';
   $('#userAv').textContent='م';
   renderNav(); setRoute('home');
-  startClock(); wireShell();
+  startClock(); wireShell(); wireInstall(); wireSync();
+  setOffline(!navigator.onLine);
   setTimeout(()=>{ boot.classList.add('gone'); setTimeout(()=>boot.remove(),700); }, 700);
 }
 
