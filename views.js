@@ -267,7 +267,7 @@ function renderStudents(view){
         <span class="sub" style="margin-inline-start:auto" id="stPageInfo">—</span>
       </div>
       <div class="tbl-wrap"><table class="tbl">
-        <thead><tr><th>المتدرب</th><th>المحافظة</th><th>الدفعة</th><th>المدفوع</th><th>المتبقي</th><th>الحالة</th><th>التسجيل</th><th class="th-act">تعديل</th></tr></thead>
+        <thead><tr><th>المتدرب</th><th>المحافظة</th><th>الدفعة</th><th>المدفوع</th><th>المتبقي</th><th>الحالة</th><th>التسجيل</th><th class="th-act">إجراءات</th></tr></thead>
         <tbody id="stBody">${'<tr><td colspan="8"><div class="sk" style="height:24px"></div></td></tr>'.repeat(6)}</tbody>
       </table></div>
       <div class="pager"><span id="stRange">—</span><div class="pg" id="stPager"></div></div>
